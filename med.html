@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medico AI Health Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7fa; }
+        .page-container { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+        @media (max-width: 768px) { .page-container { grid-template-columns: 1fr; } .sidebar { display: none; } }
+        .sidebar { background-color: #1e3a8a; color: #dbeafe; box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1); }
+        .nav-link { transition: all 0.2s; }
+        .nav-link:hover { background-color: #3b82f6; color: white; transform: translateX(5px); }
+        .nav-link.active { background-color: #3b82f6; color: white; font-weight: 600; border-left: 4px solid #fcd34d; }
+        .content-area { background-color: #f4f7fa; }
+        .sub-question { max-height: 0; overflow: hidden; transition: max-height 0.5s ease-out; }
+        .icon { width: 1.25rem; height: 1.25rem; margin-right: 0.75rem; }
+        .custom-scroll::-webkit-scrollbar { width: 8px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background-color: #9ca3af; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #e5e7eb; }
+        .symptom-label-card { display: block; padding: 0.75rem; border-radius: 0.75rem; border: 1px solid #e5e7eb; background-color: white; transition: all 0.2s; cursor: pointer; user-select: none; }
+        .symptom-label-card:hover { border-color: #3b82f6; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1); }
+        .symptom-label-card input[type="checkbox"]:checked + .symptom-text { color: #1d4ed8; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-page" class="fixed inset-0 flex items-center justify-center bg-gray-100 z-50 p-4">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-8 space-y-8">
+            <div class="text-center">
+                <div class="inline-block p-3 bg-blue-100 rounded-full mb-4">
+                    <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2l4 -4m6 2a9 9 0 11-18 0a9 9 0 0118 0z"></path></svg>
+                </div>
+                <h1 class="text-4xl font-extrabold text-gray-800">Welcome to Medico AI</h1>
+                <p class="text-gray-500 mt-2">Sign in to access your professional health companion.</p>
+                <div id="auth-feedback" class="text-red-500 text-sm mt-2"></div>
+            </div>
+            
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label for="email" class="block text-sm font-medium text-gray-700">Email Address</label>
+                    <input type="email" id="email" value="user@example.com" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password" value="password" required class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <button type="submit" id="auth-submit-btn" data-action="signin" class="w-full py-3 px-4 bg-blue-600 text-white font-semibold rounded-xl shadow-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-blue-500 transition-transform transform hover:scale-[1.01]">
+                    Sign In
+                </button>
+            </form>
+            <div class="text-center">
+                <a href="#" id="signup-link" class="text-sm font-medium text-blue-600 hover:text-blue-800 transition duration-200">New User? Sign Up</a>
+                <p class="text-xs text-gray-400 mt-4">Note: This environment uses a mock in-memory backend.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden page-container">
+        
+        <aside class="sidebar p-6 flex flex-col justify-between custom-scroll">
+            <div>
+                <h1 class="text-3xl font-extrabold mb-10 text-white flex items-center">
+                    <svg class="w-8 h-8 mr-2 text-yellow-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M12 20.207l1.474 -1.473a11.1 11.1 0 001.637-2.673l.01-.027a1 1 0 00-.737-1.378l-3.08-1.026l-3.08 1.026a1 1 0 00-.736 1.378l.01.027a11.1 11.1 0 001.637 2.673L12 20.207z"></path></svg>
+                    Medico
+                </h1>
+                
+                <nav class="space-y-2">
+                    <a href="#" data-page="dashboard" class="nav-link flex items-center p-3 rounded-xl">Dashboard</a>
+                    <a href="#" data-page="checker" class="nav-link flex items-center p-3 rounded-xl active">Symptom Checker</a>
+                    <a href="#" data-page="history" class="nav-link flex items-center p-3 rounded-xl">Diagnosis History</a>
+                    <a href="#" data-page="profile" class="nav-link flex items-center p-3 rounded-xl">User Profile</a>
+                </nav>
+            </div>
+
+            <div class="mt-8 pt-4 border-t border-blue-800">
+                <p class="text-sm font-semibold text-blue-300 truncate mb-2">User: <span id="user-email-sidebar">Loading...</span></p>
+                <button id="logout-btn" class="w-full py-2 px-4 bg-red-500 text-white font-semibold rounded-xl hover:bg-red-600 transition shadow-md">Logout</button>
+            </div>
+        </aside>
+
+        <main class="content-area p-4 md:p-8 custom-scroll max-h-screen overflow-y-auto">
+            <header class="mb-8">
+                <h2 id="page-title" class="text-3xl font-extrabold text-gray-800">Symptom Checker</h2>
+                <p id="page-subtitle" class="text-gray-500 mt-1">Select your symptoms for an AI-powered analysis.</p>
+            </header>
+
+            <div id="dashboard-page" class="hidden space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-lg"><p class="text-sm font-medium text-blue-600">Total Consultations</p><p id="stat-consults" class="text-4xl font-bold text-gray-800 mt-2">0</p></div>
+                    <div class="bg-white p-6 rounded-2xl shadow-lg"><p class="text-sm font-medium text-green-600">Last Diagnosis</p><p id="stat-last-diag" class="text-2xl font-bold text-gray-800 mt-2 truncate">N/A</p></div>
+                    <div class="bg-white p-6 rounded-2xl shadow-lg"><p class="text-sm font-medium text-yellow-600">Welcome</p><p id="stat-user-name" class="text-xl font-bold text-gray-800 mt-2 truncate">Guest</p></div>
+                </div>
+                <div class="bg-white p-8 rounded-2xl shadow-lg">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4">Ready to Check Your Symptoms?</h3>
+                    <button id="quick-checker-btn" class="py-3 px-6 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700">Go to Symptom Checker</button>
+                </div>
+            </div>
+
+            <div id="checker-page">
+                <form id="symptom-form" class="bg-white p-6 md:p-8 rounded-2xl shadow-xl space-y-8">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-8">
+                        <div class="bg-blue-50 p-6 rounded-2xl shadow-md">
+                            <h3 class="text-xl font-bold text-blue-800 border-b-2 border-blue-300 pb-3 mb-4">Respiratory & ENT</h3>
+                            <div class="space-y-3">
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="headache" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Headache</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="sore_throat" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Sore Throat</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" id="cough-check" name="symptom" value="cough" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Cough</span></label>
+                                <div id="cough-sub" class="sub-question pl-8 space-y-2">
+                                    <p class="text-sm font-medium">What type of cough?</p>
+                                    <label class="flex items-center"><input type="radio" name="cough_type" value="dry_cough"><span>Dry</span></label>
+                                    <label class="flex items-center"><input type="radio" name="cough_type" value="phlegm_cough"><span>With Phlegm</span></label>
+                                </div>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="nasal_congestion" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Nasal Congestion</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="shortness_of_breath" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Shortness of Breath</span></label>
+                            </div>
+                        </div>
+                        <div class="bg-green-50 p-6 rounded-2xl shadow-md">
+                            <h3 class="text-xl font-bold text-green-800 border-b-2 border-green-300 pb-3 mb-4">Digestive Health</h3>
+                            <div class="space-y-3">
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="nausea" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Nausea</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="vomiting" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Vomiting</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="diarrhea" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Diarrhea</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="abdominal_pain" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Abdominal Pain</span></label>
+                            </div>
+                        </div>
+                        <div class="bg-purple-50 p-6 rounded-2xl shadow-md">
+                            <h3 class="text-xl font-bold text-purple-800 border-b-2 border-purple-300 pb-3 mb-4">General & Vital Signs</h3>
+                            <div class="space-y-3">
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="fever" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Fever</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="chills" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Chills</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="fatigue" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Fatigue</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="dizziness" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Dizziness</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="sweating" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Excessive Sweating</span></label>
+                            </div>
+                        </div>
+                        <div class="bg-orange-50 p-6 rounded-2xl shadow-md">
+                             <h3 class="text-xl font-bold text-orange-800 border-b-2 border-orange-300 pb-3 mb-4">Pain & Joints</h3>
+                             <div class="space-y-3">
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="body_aches" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Body Aches</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="joint_pain" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Joint Pain</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="back_pain" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Back Pain</span></label>
+                                <label class="symptom-label-card"><input type="checkbox" name="symptom" value="neck_stiffness" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Neck Stiffness</span></label>
+                             </div>
+                        </div>
+                        <div class="bg-indigo-50 p-6 rounded-2xl shadow-md">
+                            <h3 class="text-xl font-bold text-indigo-800 border-b-2 border-indigo-300 pb-3 mb-4">Neuro & Mood</h3>
+                            <div class="space-y-3">
+                               <label class="symptom-label-card"><input type="checkbox" name="symptom" value="insomnia" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Insomnia</span></label>
+                               <label class="symptom-label-card"><input type="checkbox" name="symptom" value="anxiety" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Anxiety</span></label>
+                               <label class="symptom-label-card"><input type="checkbox" name="symptom" value="blurred_vision" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Blurred Vision</span></label>
+                            </div>
+                       </div>
+                       <div class="bg-pink-50 p-6 rounded-2xl shadow-md">
+                            <h3 class="text-xl font-bold text-pink-800 border-b-2 border-pink-300 pb-3 mb-4">Skin & Others</h3>
+                            <div class="space-y-3">
+                               <label class="symptom-label-card"><input type="checkbox" name="symptom" value="rash" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Rash / Hives</span></label>
+                               <label class="symptom-label-card"><input type="checkbox" name="symptom" value="itching" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Itching</span></label>
+                               <label class="symptom-label-card"><input type="checkbox" name="symptom" value="frequent_urination" class="h-5 w-5 rounded"><span class="symptom-text ml-3">Frequent Urination</span></label>
+                            </div>
+                       </div>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 border-t">
+                        <button type="submit" id="analyze-btn" class="w-full sm:w-auto py-3 px-8 bg-blue-600 text-white font-semibold rounded-xl shadow-lg hover:bg-blue-700">Analyze Symptoms</button>
+                        <button type="button" id="clear-btn" class="w-full sm:w-auto py-3 px-8 bg-gray-600 text-white font-semibold rounded-xl shadow-lg hover:bg-gray-700">Clear All</button>
+                    </div>
+                </form>
+                <div id="results-section" class="mt-12"></div>
+            </div>
+
+            <div id="history-page" class="hidden">
+                <div id="history-list" class="space-y-6">
+                    <p class="text-gray-500 text-center p-8 bg-white rounded-xl">Loading history...</p>
+                </div>
+            </div>
+
+            <div id="profile-page" class="hidden max-w-2xl mx-auto bg-white p-8 rounded-2xl shadow-xl">
+                <h3 class="text-2xl font-bold text-gray-800 border-b pb-4 mb-6">User Health Profile</h3>
+                <form id="profile-form" class="space-y-6">
+                    <div><label for="profile-name">Full Name</label><input type="text" id="profile-name" class="mt-1 block w-full p-2 border rounded-lg"></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div><label for="profile-age">Age</label><input type="number" id="profile-age" class="mt-1 block w-full p-2 border rounded-lg"></div>
+                        <div><label for="profile-gender">Gender</label><select id="profile-gender" class="mt-1 block w-full p-2 border rounded-lg"><option value="">Select</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div><label for="profile-weight">Weight (kg)</label><input type="number" id="profile-weight" class="mt-1 block w-full p-2 border rounded-lg"></div>
+                        <div><label for="profile-height">Height (cm)</label><input type="number" id="profile-height" class="mt-1 block w-full p-2 border rounded-lg"></div>
+                    </div>
+
+                    <div class="mt-6 p-4 bg-gray-50 rounded-lg border">
+                        <h4 class="font-semibold text-gray-800 mb-2">BMI Calculator</h4>
+                        <div class="flex items-center space-x-4">
+                            <button type="button" id="calculate-bmi-btn" class="py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                Calculate BMI
+                            </button>
+                            <div id="bmi-result-container" class="text-lg">
+                                <span id="bmi-result" class="font-bold text-indigo-700 text-2xl">--</span>
+                                <span id="bmi-category" class="text-sm text-gray-600 ml-2"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pt-4 border-t"><p class="font-medium text-gray-500">Associated Email</p><p id="profile-email" class="text-lg font-semibold bg-gray-50 p-3 rounded-lg mt-1">Loading...</p></div>
+                    <div class="mt-8 pt-4 border-t">
+                        <button type="submit" id="save-profile-btn" class="py-3 px-6 bg-green-600 text-white font-semibold rounded-xl hover:bg-green-700">Save Profile</button>
+                    </div>
+                </form>
+            </div>
+
+            <footer class="text-center py-6 mt-12 border-t"><p class="text-xs text-gray-500">&copy; 2024 Medico AI. For informational purposes only.</p></footer>
+        </main>
+    </div>
+
+    <script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    // --- Global State & Constants ---
+    const API_BASE_URL = 'http://localhost:3000/api';
+    let currentUser = null; // Will hold { email: '...' } after login
+    let authToken = null;   // This will store the login token
+    let currentPage = 'checker';
+
+    // --- DOM Elements ---
+    const authPage = document.getElementById('auth-page');
+    const appContainer = document.getElementById('app-container');
+    const loginForm = document.getElementById('login-form');
+    const loginBtn = document.getElementById('auth-submit-btn');
+    const signupLink = document.getElementById('signup-link');
+    const authFeedback = document.getElementById('auth-feedback');
+    const logoutBtn = document.getElementById('logout-btn');
+    const navLinks = document.querySelectorAll('.nav-link');
+    const symptomForm = document.getElementById('symptom-form');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const resultsSection = document.getElementById('results-section');
+    const pageViews = {
+        'dashboard': document.getElementById('dashboard-page'),
+        'checker': document.getElementById('checker-page'),
+        'history': document.getElementById('history-page'),
+        'profile': document.getElementById('profile-page'),
+    };
+    const calculateBmiBtn = document.getElementById('calculate-bmi-btn');
+    const bmiResultEl = document.getElementById('bmi-result');
+    const bmiCategoryEl = document.getElementById('bmi-category');
+
+    // --- Authentication ---
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        authFeedback.textContent = '';
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const action = loginBtn.getAttribute('data-action');
+        const endpoint = action === 'signin' ? '/login' : '/signup';
+
+        try {
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+            });
+            const result = await response.json();
+            if (!result.success) {
+                throw new Error(result.message);
+            }
+            if (action === 'signup') {
+                authFeedback.textContent = 'Sign up successful! Please sign in.';
+                toggleAuthAction();
+            } else {
+                // *** KEY CHANGE: Store email and token on successful login ***
+                currentUser = { email: result.email };
+                authToken = result.token;
+                initializeAppUI();
+            }
+        } catch (error) {
+            authFeedback.textContent = error.message;
+        }
+    });
+
+    signupLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleAuthAction();
+    });
+    
+    function toggleAuthAction() {
+        authFeedback.textContent = '';
+        if (loginBtn.getAttribute('data-action') === 'signin') {
+            loginBtn.setAttribute('data-action', 'signup');
+            loginBtn.textContent = 'Sign Up';
+            signupLink.textContent = 'Already have an account? Sign In';
+        } else {
+            loginBtn.setAttribute('data-action', 'signin');
+            loginBtn.textContent = 'Sign In';
+            signupLink.textContent = 'New User? Sign Up';
+        }
+    }
+
+    logoutBtn.addEventListener('click', () => {
+        currentUser = null;
+        authToken = null; // Clear the token on logout
+        authPage.classList.remove('hidden');
+        appContainer.classList.add('hidden');
+        document.getElementById('email').value = '';
+        document.getElementById('password').value = '';
+    });
+
+    function initializeAppUI() {
+        authPage.classList.add('hidden');
+        appContainer.classList.remove('hidden');
+        document.getElementById('user-email-sidebar').textContent = currentUser.email;
+        document.getElementById('profile-email').textContent = currentUser.email;
+        navigateTo(currentPage);
+    }
+
+    // --- Navigation ---
+    navLinks.forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            navigateTo(e.currentTarget.getAttribute('data-page'));
+        });
+    });
+    document.getElementById('quick-checker-btn').addEventListener('click', () => navigateTo('checker'));
+
+    function navigateTo(page) {
+        currentPage = page;
+        Object.values(pageViews).forEach(view => view.classList.add('hidden'));
+        if(pageViews[page]) pageViews[page].classList.remove('hidden');
+
+        navLinks.forEach(link => {
+            link.classList.remove('active');
+            if (link.getAttribute('data-page') === page) {
+                link.classList.add('active');
+                document.getElementById('page-title').textContent = link.textContent.trim();
+            }
+        });
+
+        if (page === 'dashboard') updateDashboardStats();
+        if (page === 'history') loadHistory();
+        if (page === 'profile') loadProfile();
+    }
+
+    // --- Data Fetching & Display ---
+    async function updateDashboardStats() {
+        const history = await fetchHistory();
+        const profile = await fetchProfile();
+        document.getElementById('stat-consults').textContent = history.length;
+        document.getElementById('stat-last-diag').textContent = history.length > 0 ? `${history[0].diagnosis[0]?.illness || 'N/A'}` : 'N/A';
+        document.getElementById('stat-user-name').textContent = profile.name || 'Guest';
+    }
+    
+    async function loadHistory() {
+        const historyList = document.getElementById('history-list');
+        historyList.innerHTML = '<p>Loading history...</p>';
+        const history = await fetchHistory();
+        
+        if (history.length === 0) {
+            historyList.innerHTML = '<p class="text-center p-8">No history found.</p>';
+            return;
+        }
+        
+        historyList.innerHTML = '';
+        history.forEach(item => {
+            // Note: History schema from server is different, adjusting card creation
+            const topResult = item.diagnosis[0] || { illness: 'N/A', score: 0 };
+            const cardData = {
+                timestamp: item.timestamp,
+                symptoms: item.symptoms,
+                results: [{...topResult, data: { severity: item.environmentalData?.weather || 'Info' }}] // Mock severity for display
+            };
+            const card = createHistoryCard(cardData);
+            historyList.appendChild(card);
+        });
+    }
+
+    async function loadProfile() {
+        const profile = await fetchProfile();
+        document.getElementById('profile-name').value = profile.name || '';
+        document.getElementById('profile-age').value = profile.age || '';
+        document.getElementById('profile-gender').value = profile.gender || '';
+        document.getElementById('profile-weight').value = profile.weight || '';
+        document.getElementById('profile-height').value = profile.height || '';
+    }
+
+    // --- Symptom Checker Logic ---
+    symptomForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const selectedSymptoms = Array.from(document.querySelectorAll('input[name="symptom"]:checked')).map(cb => cb.value);
+        if (selectedSymptoms.includes('cough')) {
+            const coughType = document.querySelector('input[name="cough_type"]:checked')?.value;
+            if (coughType) selectedSymptoms.push(coughType);
+        }
+
+        if (selectedSymptoms.length === 0) {
+            displayFeedback('yellow', 'Please select at least one symptom.');
+            return;
+        }
+        
+        analyzeBtn.disabled = true;
+        analyzeBtn.innerHTML = 'Analyzing...';
+        
+ try {
+    // NEW: Ask for location before sending to the backend
+    navigator.geolocation.getCurrentPosition(async (position) => {
+        const ation = {
+            lat: position.coords.latitude,
+            lon: position.coords.longitude
+        };
+        // Continue with analysis, now including location data
+        await performDiagnosis(selectedSymptoms, location);
+    }, 
+    async (error) => {
+        console.warn("Could not get location. Proceeding without it.");
+        // If user denies permission, proceed without location
+        await performDiagnosis(selectedSymptoms); 
+    });
+
+} catch (error) {
+    console.error(error);
+    displayFeedback('red', 'An unexpected error occurred.');
+    analyzeBtn.disabled = false;
+    analyzeBtn.innerHTML = 'Analyze Symptoms';
+}
+
+// NEW: The fetch logic has been moved into this helper function
+async function performDiagnosis(symptoms, location = null) {
+    try {
+    // *** KEY CHANGE: Fetch now includes the Authorization header ***
+    const response = await fetch(`${API_BASE_URL}/diagnose`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ symptoms: selectedSymptoms }),
+    });
+
+    if (response.status === 401) {
+        alert('Your session has expired. Please log in again.');
+        logoutBtn.click();
+        return;
+    }
+
+    const results = await response.json();
+    displayResults(results, selectedSymptoms);
+
+    if (results.length > 0) {
+        // History is now saved on the backend automatically, no need to call saveDiagnosisToHistory
+    }
+} catch (error) {
+    console.error(error);
+    displayFeedback('red', 'Could not connect to the diagnosis service.');
+} finally {
+    analyzeBtn.disabled = false;
+    analyzeBtn.innerHTML = 'Analyze Symptoms';
+}
+    });
+    
+    document.getElementById('clear-btn').addEventListener('click', () => {
+        symptomForm.reset();
+        document.getElementById('cough-sub').style.maxHeight = '0';
+        resultsSection.innerHTML = '';
+    });
+
+    document.getElementById('cough-check').addEventListener('change', (e) => {
+        const sub = document.getElementById('cough-sub');
+        sub.style.maxHeight = e.target.checked ? sub.scrollHeight + "px" : '0';
+    });
+
+    // --- BMI Calculator ---
+    calculateBmiBtn.addEventListener('click', () => {
+        const weight = parseFloat(document.getElementById('profile-weight').value);
+        const height = parseFloat(document.getElementById('profile-height').value);
+
+        if (!weight || !height || height <= 0) {
+            alert('Please enter a valid weight and height to calculate BMI.');
+            return;
+        }
+        const heightInMeters = height / 100;
+        const bmi = weight / (heightInMeters * heightInMeters);
+        const bmiRounded = bmi.toFixed(1);
+        bmiResultEl.textContent = bmiRounded;
+
+        let category = '';
+        if (bmi < 18.5) { category = 'Underweight'; bmiCategoryEl.style.color = 'blue'; } 
+        else if (bmi < 25) { category = 'Normal weight'; bmiCategoryEl.style.color = 'green'; } 
+        else if (bmi < 30) { category = 'Overweight'; bmiCategoryEl.style.color = 'orange'; } 
+        else { category = 'Obesity'; bmiCategoryEl.style.color = 'red'; }
+        bmiCategoryEl.textContent = category;
+    });
+    
+    // --- Profile Saving ---
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const profileData = {
+            name: document.getElementById('profile-name').value,
+            age: parseInt(document.getElementById('profile-age').value) || null,
+            gender: document.getElementById('profile-gender').value,
+            weight: parseFloat(document.getElementById('profile-weight').value) || null,
+            height: parseFloat(document.getElementById('profile-height').value) || null,
+        };
+        
+        try {
+            await fetch(`${API_BASE_URL}/profile`, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authToken}`
+                },
+                body: JSON.stringify(profileData),
+            });
+            alert('Profile saved!');
+        } catch (error) {
+            alert('Failed to save profile.');
+        }
+    });
+
+    // --- NEW Authenticated Helper Functions for API calls ---
+    async function fetchHistory() {
+        if (!authToken) return [];
+        try {
+            const res = await fetch(`${API_BASE_URL}/history`, {
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            return res.ok ? await res.json() : [];
+        } catch { return []; }
+    }
+    
+    async function fetchProfile() {
+        if (!authToken) return {};
+        try {
+            const res = await fetch(`${API_BASE_URL}/profile`, {
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            return res.ok ? await res.json() : {};
+        } catch { return {}; }
+    }
+
+    // --- UI Component Creation ---
+    function createHistoryCard(data) {
+        const card = document.createElement('div');
+        card.className = "bg-white p-6 rounded-2xl shadow-lg";
+        const topResult = data.results[0] || { illness: 'N/A', score: 0, data: { severity: 'N/A', advice: '' } };
+        const dateStr = new Date(data.timestamp).toLocaleString();
+
+        card.innerHTML = `
+            <div class="flex justify-between items-start">
+                <div>
+                    <h4 class="text-xl font-bold">${topResult.illness} (${topResult.score}%)</h4>
+                    <p class="text-xs text-gray-500 mt-1">${dateStr}</p>
+                </div>
+                <span class="text-sm font-medium px-3 py-1 rounded-full bg-blue-100 text-blue-800">${topResult.data.severity} Risk</span>
+            </div>
+            <p class="text-sm text-gray-600 mt-2"><strong>Symptoms:</strong> ${data.symptoms.join(', ')}</p>
+        `;
+        return card;
+    }
+
+    function displayResults(results, symptoms) {
+        resultsSection.innerHTML = '';
+        if (results.length === 0) {
+            displayFeedback('yellow', 'No strong match found. Consult a professional if symptoms persist.');
+            return;
+        }
+        const title = document.createElement('h2');
+        title.className = 'text-3xl font-bold text-center mb-6';
+        title.textContent = 'Potential Conditions';
+        resultsSection.appendChild(title);
+
+        results.slice(0, 3).forEach((result, index) => {
+            const { illness, score, data } = result;
+            const card = document.createElement('div');
+            card.className = `bg-white rounded-2xl shadow-xl p-6 mb-6 border ${index === 0 ? 'border-4 border-blue-600' : 'border-gray-200'}`;
+            card.innerHTML = `
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-2xl font-bold ${index === 0 ? 'text-blue-700' : ''}">${index + 1}. ${illness}</h3>
+                    <span class="text-xl font-bold text-blue-600">${score}% Match</span>
+                </div>
+                <div class="p-4 bg-blue-50 border-l-4 border-blue-500 rounded-lg mb-6">
+                    <h4 class="font-bold">Recommendation</h4>
+                    <p class="text-sm">${data.advice}</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-green-50 p-4 rounded-xl"><h4 class="font-semibold text-green-800">Diet: Eat</h4><p class="text-sm">${data.diet_eat}</p></div>
+                    <div class="bg-red-50 p-4 rounded-xl"><h4 class="font-semibold text-red-800">Diet: Avoid</h4><p class="text-sm">${data.diet_avoid}</p></div>
+                </div>`;
+            resultsSection.appendChild(card);
+        });
+        resultsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function displayFeedback(type, message) {
+        const color = type === 'red' ? 'red' : 'yellow';
+        resultsSection.innerHTML = `<div class="text-center bg-white p-8 rounded-2xl shadow-xl border-t-4 border-${color}-500"><p>${message}</p></div>`;
+        resultsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+});
+</script>
+</body>
+</html>
